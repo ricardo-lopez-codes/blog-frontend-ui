@@ -1,0 +1,150 @@
+{
+  "users": [
+    {
+      "id": "u1",
+      "name": "Elena Vance",
+      "role": "Principal Systems Engineer",
+      "avatar": "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=200&q=80",
+      "bio": "Designing low-latency distributed storage engines and fault-tolerant consensus layers."
+    },
+    {
+      "id": "u2",
+      "name": "Marcus Chen",
+      "role": "Staff Frontend Architect",
+      "avatar": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80",
+      "bio": "Obsessed with rendering performance, compiler-driven UI toolchains, and accessible design systems."
+    },
+    {
+      "id": "u3",
+      "name": "Aria Patel",
+      "role": "Security & Infrastructure Lead",
+      "avatar": "https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=200&q=80",
+      "bio": "Zero-trust networking, WebAssembly sandboxing, and cryptographic identity at edge scale."
+    },
+    {
+      "id": "u4",
+      "name": "Devon Brooks",
+      "role": "Database Kernel Engineer",
+      "avatar": "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80",
+      "bio": "Writing B-trees, MVCC transaction managers, and query planners that never surprise you at 3 AM."
+    }
+  ],
+  "posts": [
+    {
+      "id": "post-1",
+      "slug": "zero-copy-serialization-in-distributed-logs",
+      "title": "Zero-Copy Serialization in High-Throughput Distributed Logs",
+      "excerpt": "How memory-mapped ring buffers and aligned wire layouts cut tail latency by 64% across our multi-region event pipeline.",
+      "content": "When an event pipeline crosses two million messages per second per node, serialization stops being a background detail and becomes the primary CPU consumer. Traditional JSON or even standard Protobuf decoding allocates thousands of short-lived heap objects every millisecond, triggering garbage collection pauses that destroy p99 latency guarantees.\n\nBy adopting an aligned, zero-copy binary layout backed by memory-mapped ring buffers, consumers can read message headers and payloads directly from page-cache memory without deserializing intermediate structs. Field offsets are fixed at compile time, meaning a reader jumps straight to the timestamp or partition key with a single pointer arithmetic operation.\n\nThe trade-off is schema evolution discipline. Unlike self-describing formats, zero-copy layouts require strict append-only field tables and explicit version headers at the frame boundary. We solved this by introducing a lightweight capability bitmask in the 16-byte frame prologue, allowing older readers to safely skip unknown trailing segments.\n\nIn production benchmarks across 48 NVMe-backed brokers, eliminating heap allocations during ingestion reduced p99.9 end-to-end replication latency from 18.4ms down to 6.5ms while freeing 35% of CPU headroom for compression.",
+      "authorId": "u1",
+      "tags": ["Systems", "Performance", "Distributed"],
+      "publishedAt": "2026-11-28",
+      "readTime": "7 min read",
+      "coverImage": "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=1200&q=80"
+    },
+    {
+      "id": "post-2",
+      "slug": "fine-grained-reactivity-without-the-virtual-dom",
+      "title": "Fine-Grained Reactivity and Predictable Render Budgets",
+      "excerpt": "Exploring signal graphs, memoized selectors, and why keeping state subscriptions surgical prevents cascading UI jank.",
+      "content": "Modern web applications often feel sluggish not because browsers are slow, but because coarse-grained state updates force entire component subtrees to re-evaluate on every keystroke. When a single filter input triggers reconciliation across three hundred cards, frame budgets evaporate.\n\nSurgical state subscriptions invert this model. Instead of re-running a parent tree and diffing the output, each leaf node subscribes only to the exact derived slice it renders. Whether you implement this via signals, atomic stores, or carefully scoped React contexts paired with memoized selectors, the goal is identical: keep the blast radius of every state transition as small as possible.\n\nDuring our recent dashboard rewrite, profiling revealed that 70% of render time was spent recomputing derived arrays inside render bodies rather than inside memoized boundaries. Moving tag aggregation and search filtering into pure, debounced or memoized derivations immediately restored 60fps scrolling on mid-tier mobile devices.\n\nBefore reaching for complex caching layers, open the flamegraph and ask one question: how many components actually needed to know that this single value changed?",
+      "authorId": "u2",
+      "tags": ["React", "Frontend", "Performance"],
+      "publishedAt": "2026-11-19",
+      "readTime": "6 min read",
+      "coverImage": "https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=1200&q=80"
+    },
+    {
+      "id": "post-3",
+      "slug": "wasm-sandboxes-for-untrusted-edge-plugins",
+      "title": "Running Untrusted User Plugins Inside Wasm Component Sandboxes",
+      "excerpt": "A practical guide to capability-based permissions, fuel metering, and sub-millisecond cold starts for multi-tenant edge runtimes.",
+      "content": "Allowing customers to run custom transformation logic inside your ingestion pipeline is a superpower—and an operational minefield. Containers provide strong isolation, yet spinning up a fresh Linux namespace per webhook invocation introduces tens of milliseconds of cold-start overhead.\n\nWebAssembly with WASI Preview 2 bridges this gap cleanly. Each tenant plugin compiles to a compact binary with zero ambient authority: it cannot open sockets, read environment variables, or touch the filesystem unless the host explicitly injects a capability handle.\n\nTo prevent runaway loops from starving neighboring tenants, we attach an instruction fuel meter to every execution context. If a plugin exceeds its 5-millisecond compute budget, the runtime traps deterministically and returns a structured timeout error without tearing down the host worker process.\n\nThe result is a multi-tenant runtime that boots in under 300 microseconds, scales linearly across cores, and lets engineering sleep soundly while third-party code executes at the edge.",
+      "authorId": "u3",
+      "tags": ["Security", "WebAssembly", "Architecture"],
+      "publishedAt": "2026-11-10",
+      "readTime": "8 min read",
+      "coverImage": "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=1200&q=80"
+    },
+    {
+      "id": "post-4",
+      "slug": "mvcc-snapshot-isolation-explained-visually",
+      "title": "MVCC Snapshot Isolation Without the Mystery",
+      "excerpt": "Tracing transaction IDs, tuple visibility bitmasks, and how modern databases serve consistent reads without blocking writers.",
+      "content": "Readers should never block writers, and writers should never block readers. That single promise is the foundation of Multi-Version Concurrency Control (MVCC), yet the mechanics behind how a database decides which row version you are allowed to see often feel opaque.\n\nIn an MVCC engine, an UPDATE does not overwrite bytes in place. Instead, it marks the old tuple with an expiration transaction ID (xmax) and appends a new tuple stamped with the current transaction ID (xmin). When a concurrent query begins, it receives a lightweight snapshot containing the set of active in-flight transactions at that exact instant.\n\nEvery row scanned during that query is tested against two simple rules: was the creator committed before my snapshot started, and has any deleter committed before my snapshot started? If the answer is yes and no respectively, the row is visible—even if another transaction modified it a millisecond later.\n\nUnderstanding this lifecycle explains why long-running analytical transactions can cause table bloat: dead tuple versions cannot be vacuumed away as long as an old snapshot might still need to read them.",
+      "authorId": "u4",
+      "tags": ["Databases", "Systems", "Architecture"],
+      "publishedAt": "2026-10-29",
+      "readTime": "9 min read",
+      "coverImage": "https://images.unsplash.com/photo-1544197150-b99a580bb7a8?auto=format&fit=crop&w=1200&q=80"
+    },
+    {
+      "id": "post-5",
+      "slug": "obsidian-design-tokens-for-developer-tools",
+      "title": "Crafting High-Contrast Obsidian Interfaces for Long Coding Sessions",
+      "excerpt": "Why pure #000000 backgrounds cause halation, how surface elevation hierarchy works, and pairing Inter with JetBrains Mono.",
+      "content": "Dark mode is not simply inverting light mode colors. Placing pure #FFFFFF text on a pure #000000 canvas creates harsh luminance contrast that causes visual halation—a subtle blurring effect especially noticeable to users with astigmatism during late-night debugging sessions.\n\nAn effective obsidian palette starts slightly above true black, around #0B0D10, and steps upward in subtle luminance increments (#14171D for elevated cards, #1C2029 for interactive controls) instead of relying on heavy drop shadows that vanish against dark surfaces.\n\nTypography carries equal weight. Pairing a neutral geometric sans-serif like Inter for prose with a crisp, tabular monospace like JetBrains Mono for timestamps, tags, and telemetry metrics creates immediate visual scannability. Reserve high-chroma accents—such as crimson #EF4444—strictly for active states, destructive actions, and focal anchors.\n\nWhen contrast, surface elevation, and typographic rhythm work together, the interface recedes and the content takes center stage.",
+      "authorId": "u2",
+      "tags": ["Design", "Frontend", "React"],
+      "publishedAt": "2026-10-14",
+      "readTime": "5 min read",
+      "coverImage": "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80"
+    },
+    {
+      "id": "post-6",
+      "slug": "graceful-degradation-and-circuit-breakers-in-apis",
+      "title": "Circuit Breakers and Graceful Degradation in Distributed APIs",
+      "excerpt": "Preventing retry storms with jittered exponential backoff, half-open health probes, and deterministic fallback responses.",
+      "content": "When a downstream dependency slows down from 20ms to 4 seconds, naive client retries do not help it recover—they amplify traffic by 3x to 5x and turn a partial brownout into a full cascading outage.\n\nA well-tuned circuit breaker acts as a pressure-relief valve. By tracking rolling error rates and timeout ratios over a short sliding window, the breaker trips open the moment a dependency crosses its failure threshold. While open, requests fail fast in microseconds instead of tying up connection pools and worker threads.\n\nAfter a cooldown period, the breaker transitions to a half-open state and admits a single canary probe. Only when consecutive probes succeed does full traffic resume. Paired with decorrelated jitter on client retries, this pattern eliminates synchronized thundering herds.\n\nEvery network call is a potential failure point; designing the fallback path is just as important as designing the happy path.",
+      "authorId": "u1",
+      "tags": ["Distributed", "Architecture", "Security"],
+      "publishedAt": "2026-10-02",
+      "readTime": "6 min read",
+      "coverImage": "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1200&q=80"
+    }
+  ],
+  "comments": [
+    {
+      "id": "c1",
+      "postId": "post-1",
+      "authorName": "Liam O'Connor",
+      "text": "The 16-byte capability bitmask trick is super clean. Did you consider FlatBuffers, or was custom framing still significantly faster for your fixed headers?",
+      "createdAt": "2026-11-29T10:15:00Z"
+    },
+    {
+      "id": "c2",
+      "postId": "post-1",
+      "authorName": "Elena Vance",
+      "text": "Great question! FlatBuffers was close, but our custom fixed-offset header let us index partition keys in a single SIMD-friendly pass without vtable indirection.",
+      "createdAt": "2026-11-29T14:42:00Z"
+    },
+    {
+      "id": "c3",
+      "postId": "post-2",
+      "authorName": "Sofia Martinez",
+      "text": "Moving derived filtering out of render bodies saved us on a 500-row table last week. Memoizing at the selector boundary makes a huge difference.",
+      "createdAt": "2026-11-20T09:05:00Z"
+    },
+    {
+      "id": "c4",
+      "postId": "post-3",
+      "authorName": "Kenji Sato",
+      "text": "Fuel metering in Wasmtime has been rock solid for us too. Sub-millisecond cold starts completely changed how we architect webhook transforms.",
+      "createdAt": "2026-11-11T16:30:00Z"
+    },
+    {
+      "id": "c5",
+      "postId": "post-4",
+      "authorName": "Nadia K.",
+      "text": "Best concise explanation of xmin/xmax visibility I have read. The vacuum bloat connection finally clicked for me.",
+      "createdAt": "2026-10-30T11:20:00Z"
+    },
+    {
+      "id": "c6",
+      "postId": "post-5",
+      "authorName": "Theo Wright",
+      "text": "Completely agree on avoiding #000000. #0B0D10 with #14171D cards feels so much easier on the eyes at night.",
+      "createdAt": "2026-10-15T21:10:00Z"
+    }
+  ]
+}
